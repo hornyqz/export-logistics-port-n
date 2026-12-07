@@ -246,69 +246,7 @@ k3.metric("Затраты Схема 1", f"{results['Схема 1']['total_cost'
 k4.metric("Затраты Схема 2", f"{results['Схема 2']['total_cost'] / 1e6:.2f} млн ₽", f"Отгружено: {results['Схема 2']['export_tons']:.0f} т")
 
 tab1, tab2, tab3, tab4 = st.tabs(["📊 Графики и аналитика", "⚖️ Сравнение схем и риски", "🚢 План отгрузок по судам", "🏭 Производство и ML-прогноз"])
-
 with tab1:
-    fig, axes = plt.subplots(2, 2, figsize=(14, 8))
-    axes[0, 0].plot(df_prod['day'], df_prod['stock'], label='Остаток шихты (т)', color='#1976D2', linewidth=2)
-    ax2 = axes[0, 0].twinx()
-    ax2.bar(df_prod['day'], df_prod['production_tons'], alpha=0.35, color='#43A047', label='Выпуск стали (т)')
-    axes[0, 0].set_title('Динамика шихты и выпуска стали')
-    axes[0, 0].legend(loc='upper left')
-    ax2.legend(loc='upper right')
-
-    axes[0, 1].bar(df_prod['day'], df_prod['export_tons'], color='#FB8C00')
-    axes[0, 1].set_title('Посуточный выпуск экспортной продукции (т)')
-
-    for name, r in results.items():
-        df_it = r['items'][r['items']['Статья'] != 'ИТОГО']
-        axes[1, 0].barh(df_it['Статья'] + f' [{name}]', df_it['Стоимость, ₽'] / 1e6, alpha=0.75)
-    axes[1, 0].set_title('Структура затрат (млн ₽)')
-
-
-
-
-    axes[1, 1].hist(np.random.normal(t1, SIGMA_SCHEME_1, 2000), bins=40, alpha=0.6, label=f'Схема 1 (μ={t1:.1f})', color='#1E88E5')
-    axes[1, 1].hist(np.random.normal(t2, SIGMA_SCHEME_2, 2000), bins=40, alpha=0.6, label=f'Схема 2 (μ={t2:.1f})', color='#FB8C00')
-    axes[1, 1].set_title('Распределение времени доставки (сут)')
-    axes[1, 1].legend()
-
-    plt.tight_layout()
-    st.pyplot(fig)
-
-with tab2:
-    st.subheader("Итоговое сравнение с учётом рисков (Монте-Карло)")
-    st.dataframe(risk_df, use_container_width=True)
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown(f"**Схема 1** (Контейнеры: {results['Схема 1']['n40']}×40', {results['Схема 1']['n20']}×20')")
-        st.dataframe(results['Схема 1']['items'], use_container_width=True)
-    with col_b:
-        st.markdown(f"**Схема 2** (Полувагонов: {results['Схема 2']['n_wagons']} шт.)")
-        st.dataframe(results['Схема 2']['items'], use_container_width=True)
-
-with tab3:
-    c1, c2 = st.columns(2)
-    with c1:
-        st.subheader("График подхода к судам — Схема 1")
-        st.dataframe(results['Схема 1']['shipments'], use_container_width=True)
-    with c2:
-        st.subheader("График подхода к судам — Схема 2")
-        st.dataframe(results['Схема 2']['shipments'], use_container_width=True)
-
-with tab4:
-    st.subheader("Качество ML-модели (контроль на месяцах 28–36)")
-    mae_table = pd.DataFrame([
-        {'Показатель': 'Отклонение дня шихты', 'MAE модели': round(forecasts['day']['mae_model'], 3), 'MAE baseline': round(forecasts['day']['mae_baseline'], 3)},
-        {'Показатель': 'Объём поставки шихты (т)', 'MAE модели': round(forecasts['tons']['mae_model'], 3), 'MAE baseline': round(forecasts['tons']['mae_baseline'], 3)},
-        {'Показатель': 'Время хода контейнера (сут)', 'MAE модели': round(forecasts['cont']['mae_model'], 3), 'MAE baseline': round(forecasts['cont']['mae_baseline'], 3)},
-        {'Показатель': 'Время хода полувагона (сут)', 'MAE модели': round(forecasts['wagon']['mae_model'], 3), 'MAE baseline': round(forecasts['wagon']['mae_baseline'], 3)},
-        {'Показатель': 'Задержка судна (сут)', 'MAE модели': round(forecasts['delay']['mae_model'], 3), 'MAE baseline': round(forecasts['delay']['mae_baseline'], 3)},
-    ])
-    st.dataframe(mae_table, use_container_width=True)
-    st.subheader("Посуточный журнал производства")
-    st.dataframe(df_prod, use_container_width=True)
-    
-    with tab1:
     fig, axes = plt.subplots(2, 2, figsize=(14, 8))
     axes[0, 0].plot(df_prod['day'], df_prod['stock'], label='Остаток шихты (т)', color='#1976D2', linewidth=2)
     ax2 = axes[0, 0].twinx()
