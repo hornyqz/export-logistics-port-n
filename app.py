@@ -1,96 +1,96 @@
-импорт освещенный потоком как ст
-импорт панды как пд
-импорт нумпи как нп
-импорт matplotlib.pyplot как плт
-от математика импорт потолок, пол
-от sklearn.линейная_модель импорт ЛинейнаяРегрессия
-от sklearn.метрики импорт средняя_абсолютная_ошибка
-импорт ос
-импорт предупреждения
+import streamlit as st
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from math import ceil, floor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error
+import os
+import warnings
 
-предупреждения.предупреждения о фильтрах(«игнорировать»)
-ст.set_page_config(название_страницы="Логистика экспорта в порт N", макет="широкий")
+warnings.filterwarnings('ignore')
+st.set_page_config(page_title="Логистика экспорта в порт N", layout="wide")
 
-КАТАЛОГ_ДАННЫХ = 'hackathon_urgups' если ос.путь.существует('hackathon_urgups/shihta_history.csv') еще '.'
-FILE_SHIHTA = ос.путь.присоединить(КАТАЛОГ_ДАННИХ, 'shihta_history.csv')
-n_sim = ст.боковая панель.слайдер("Итераций Монте-Карло (осенкариска)", 100, 1000, 300, 100)
-FILE_VESSEL = ос.путь.присоединить(КАТАЛОГ_ДАННИХ, 'история_суда.csv')
+DATA_DIR = 'hackathon_urgups' if os.path.exists('hackathon_urgups/shihta_history.csv') else '.'
+FILE_SHIHTA = os.path.join(DATA_DIR, 'shihta_history.csv')
+FILE_RAIL = os.path.join(DATA_DIR, 'rail_history.csv')
+FILE_VESSEL = os.path.join(DATA_DIR, 'vessel_history.csv')
 
-ПРОФИЛИ = {
-    «А»: {«вес»: 0,250, «дефект»: 0,02, 'ежедневные_шт.': 300, 'ежедневные_тонны': 75,0},
-    'Б': {«вес»: 0,160, «дефект»: 0,05, 'ежедневные_шт.': 500, 'ежедневные_тонны': 80,0},
-    'С': {«вес»: 0,045, «дефект»: 0,07, 'ежедневные_шт.': 900, 'ежедневные_тонны': 40,5},
+PROFILES = {
+    'A': {'weight': 0.250, 'defect': 0.02, 'daily_pcs': 300, 'daily_tons': 75.0},
+    'B': {'weight': 0.160, 'defect': 0.05, 'daily_pcs': 500, 'daily_tons': 80.0},
+    'C': {'weight': 0.045, 'defect': 0.07, 'daily_pcs': 900, 'daily_tons': 40.5},
 }
 
-CAP_40, CAP_20, CAP_WAGON, CAP_TRUCK = 26,5, 21,7, 69,5, 33,5
-TIME_SCHEME_1_BASE, TIME_SCHEME_2_BASE = 13,0, 16,5
-СИГМА_СХЕМА_1, СИГМА_СХЕМА_2 = 0,5, 1,5
+CAP_40, CAP_20, CAP_WAGON, CAP_TRUCK = 26.5, 21.7, 69.5, 33.5
+TIME_SCHEME_1_BASE, TIME_SCHEME_2_BASE = 13.0, 16.5
+SIGMA_SCHEME_1, SIGMA_SCHEME_2 = 0.5, 1.5
 
-ТАРИФЫ = {
-    'грузовик_загрузки': 450, 'load_wagon': 430,
-    'разгѳузитть_E': 520, 'разгѳузитть_Т': 480,
+TARIFFS = {
+    'load_truck': 450, 'load_wagon': 430,
+    'unload_E': 520, 'unload_T': 480,
     'stuff_E_40': 9000, 'stuff_E_20': 5500,
     'stuff_T_40': 8000, 'stuff_T_20': 5000,
     'storage_E': 280, 'storage_T': 320,
-    'грузовик_O_E_за_км': 78, 'min_truck_O_E': 15000,
+    'truck_O_E_per_km': 78, 'min_truck_O_E': 15000,
     'auto_E_rail_per_km': 90, 'min_auto_E_rail': 12000,
     'auto_T_N_per_km': 85, 'min_auto_T_N': 15000,
-    'поезд_40': 240000, 'поезд_20': 180000,
-    'вагон_О_Т': 450000,
-    'порт_транс_40': 37700, 'порт_транс_20': 31000,
-    'port_storage_teu': 1270, 'дни_без_порта': 12,
+    'train_40': 240000, 'train_20': 180000,
+    'wagon_O_T': 450000,
+    'port_trans_40': 37700, 'port_trans_20': 31000,
+    'port_storage_teu': 1270, 'port_free_days': 12,
 }
 
-деф make_features(месяцев):
-    мессяцы = нп.мессив(месяцы, dtype=float)
-    возвращаться нп.столбец_стек([месяцев, нп.грех(2 * нп.пи * месяцев / 6), нп.кос(2 * нп.пи * месяцев / 6)])
+def make_features(months):
+    months = np.array(months, dtype=float)
+    return np.column_stack([months, np.sin(2 * np.pi * months / 6), np.cos(2 * np.pi * months / 6)])
 
-деф предварительная_серия(df, target_col, train_months=диапон(1, 28), тестовые_месяцы=диапон(28, 37)):
-    ежемесьячно = df.групповой('месьяц')[целевой_столбц].иметь в виду().сбросить_индекс()
-    поезд = ежемесячно[ежемесячно['месяц'].исин(поезд_месяцы)]
-    тест = ежемесячно[ежемесячно['месяц'].исин(тестовые_месяцы)]
-    модель = ЛинейнаяРегрессиясѸя().соответствие(make_features(тренирование['месьяц']), тренирование[селевой_столбец].сенности)
-    предс = модель.предсказывать(make_features(тест['месяц']))
-    y_test = тест[целевой_столбец].ценности
-    базовый уровень = np.полный_подобенный(y_test, поезд[целевой_столбц].целенности.иметь в виду(), dtype=плавающий)
-    возвращаться {
-        'mae_model': средная_абсолютная_ошибка(y_test, перес),
-        'mae_baseline': средная_абсолютная_ошибка(y_test, базовый урок),
-        «будущее»: модель.предсказывать(make_features([37, 38]))
+def predict_series(df, target_col, train_months=range(1, 28), test_months=range(28, 37)):
+    monthly = df.groupby('month')[target_col].mean().reset_index()
+    train = monthly[monthly['month'].isin(train_months)]
+    test = monthly[monthly['month'].isin(test_months)]
+    model = LinearRegression().fit(make_features(train['month']), train[target_col].values)
+    preds = model.predict(make_features(test['month']))
+    y_test = test[target_col].values
+    baseline = np.full_like(y_test, train[target_col].values.mean(), dtype=float)
+    return {
+        'mae_model': mean_absolute_error(y_test, preds),
+        'mae_baseline': mean_absolute_error(y_test, baseline),
+        'future': model.predict(make_features([37, 38]))
     }
 
 @st.cache_data
-деф загрузка_и_поезд():
-    df_shihta = pd.read_csv(ФАЙЛ_SHIHTA)
-    df_rail = pd.read_csv(ФАЙЛ_РЕЛЬС)
-    df_vessel = pd.read_csv(ФАЙЛ_СУДНО)
-    df_shihta['day_dev'] = df_shihta['фактический_день'] - df_shihta['запланный_день']
-    df_vessel = df_vessel.переименование(столбцы={'dni_zaderjki_otpravelenia': 'delay_days'})
-    возвращаться {
-        «день»: перейти_серия(df_shihta, 'day_dev'),
-        'тонны': предсказать_серия(df_shihta, 'фактические_тонны'),
-        'продолжение': предсказать_серию(df_rail, 'контейнерные_дни'),
-        «вагон»: предсказать_серию(df_rail, 'вагон_дни'),
-        «заказ»: адрес_серия(df_судно, 'delay_days'),
+def load_and_train():
+    df_shihta = pd.read_csv(FILE_SHIHTA)
+    df_rail = pd.read_csv(FILE_RAIL)
+    df_vessel = pd.read_csv(FILE_VESSEL)
+    df_shihta['day_dev'] = df_shihta['actual_day'] - df_shihta['planned_day']
+    df_vessel = df_vessel.rename(columns={'departure_delay_days': 'delay_days'})
+    return {
+        'day': predict_series(df_shihta, 'day_dev'),
+        'tons': predict_series(df_shihta, 'actual_tons'),
+        'cont': predict_series(df_rail, 'container_days'),
+        'wagon': predict_series(df_rail, 'wagon_days'),
+        'delay': predict_series(df_vessel, 'delay_days'),
     }
 
-пытаться:
-    прогнозы = загрузка_и_поезд()
-кроме Ошибка «FileNotFound»:
-    ст.ошибка("CSV-файлы не найдены в репозитории.")
-    ст.останавливаться()
+try:
+    forecasts = load_and_train()
+except FileNotFoundError:
+    st.error("CSV-файлы не найдены в репозитории.")
+    st.stop()
 
-ст.боковая панель.заголовок("⚙️ Параметры симуляции")
-горизонт = ул.боковая панель.слайдер("Горизонт планирования (суток)", 28, 90, 56, 7)
-use_ml = ст.боковая панель.переключатель("Использование МЛ-прогноз (месяцы 37–38)", Истинный)
-export_share = st.bokovðy panel.slaider("Доля экспортного проекта (%)", 10, 60, 30, 5) / 100,0
-shihta_ratio = st.bokovaya panel.slayder("Расходный коэффициент шихты", 1,00, 1,25, 1,08, 0,01)
-номинальная_длина = ст.боковая панель.слайдер("Базовая длина кампании печи (сут)", 5, 15, 9, 1)
-time_shift_1 = ст.боковая панель.слайдер("Сдвиг враменени хода Схема 1 (сут)", -3,0, 5,0, 0,0, 0,5)
-time_shift_2 = ст.боковая панель.слайдер("Сдвиг враменени хода Шема 2 (сут)", -3,0, 5,0, 0,0, 0,5)
-n_sim = ст.боковая панель.слайдер("Итераций Монте-Карло (осенкариска)", 100, 1000, 300, 100)
-
+st.sidebar.header("⚙️ Параметры симуляции")
+horizon = st.sidebar.slider("Горизонт планирования (суток)", 28, 90, 56, 7)
+use_ml = st.sidebar.toggle("Использовать ML-прогноз (месяцы 37–38)", True)
+export_share = st.sidebar.slider("Доля экспортной продукции (%)", 10, 60, 30, 5) / 100.0
+shihta_ratio = st.sidebar.slider("Расходный коэффициент шихты", 1.00, 1.25, 1.08, 0.01)
+nominal_len = st.sidebar.slider("Базовая длина кампании печи (сут)", 5, 15, 9, 1)
+time_shift_1 = st.sidebar.slider("Сдвиг времени хода Схема 1 (сут)", -3.0, 5.0, 0.0, 0.5)
+time_shift_2 = st.sidebar.slider("Сдвиг времени хода Схема 2 (сут)", -3.0, 5.0, 0.0, 0.5)
+n_sim = st.sidebar.slider("Итераций Монте-Карло (оценка риска)", 100, 1000, 300, 100)
 @st.cache_data
+
 def run_full_model(horizon_days, use_forecast, exp_share, s_ratio, nom_len, shift1, shift2, mc_iter):
     planned_days = sorted(set(range(1, horizon_days + 1, 3)))
     if not use_forecast:
@@ -204,7 +204,7 @@ def run_full_model(horizon_days, use_forecast, exp_share, s_ratio, nom_len, shif
                 ('Выгрузка E', exp_tons * TARIFFS['unload_E']),
                 ('Хранение E (1 сут)', exp_tons * TARIFFS['storage_E']),
                 ('Стаффировка E', n40_e * TARIFFS['stuff_E_40'] + n20_e * TARIFFS['stuff_E_20']),
-n_sim = ст.боковая панель.слайдер("Итераций Монте-Карло (осенкариска)", 100, 1000, 300, 100)
+                ('Авто E→жд', (n40_e + n20_e) * max(25 * TARIFFS['auto_E_rail_per_km'], TARIFFS['min_auto_E_rail'])),
                 ('ЖД контейнерный поезд', n40_e * TARIFFS['train_40'] + n20_e * TARIFFS['train_20']),
             ]
         else:
@@ -263,6 +263,10 @@ with tab1:
         df_it = r['items'][r['items']['Статья'] != 'ИТОГО']
         axes[1, 0].barh(df_it['Статья'] + f' [{name}]', df_it['Стоимость, ₽'] / 1e6, alpha=0.75)
     axes[1, 0].set_title('Структура затрат (млн ₽)')
+
+
+
+
     axes[1, 1].hist(np.random.normal(t1, SIGMA_SCHEME_1, 2000), bins=40, alpha=0.6, label=f'Схема 1 (μ={t1:.1f})', color='#1E88E5')
     axes[1, 1].hist(np.random.normal(t2, SIGMA_SCHEME_2, 2000), bins=40, alpha=0.6, label=f'Схема 2 (μ={t2:.1f})', color='#FB8C00')
     axes[1, 1].set_title('Распределение времени доставки (сут)')
