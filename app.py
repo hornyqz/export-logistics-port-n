@@ -317,7 +317,7 @@ def run_full_model(horizon_days, dec9_active, use_forecast, exp_share, s_ratio, 
         })
 
     return df_prod, results, pd.DataFrame(risk_rows), t1, t2
-    df_prod, results, risk_df, t1, t2 = run_full_model(horizon, use_dec9, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
+df_prod, results, risk_df, t1, t2 = run_full_model(horizon, use_dec9, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
 best_scheme = risk_df.sort_values('Ожидаемая стоимость (₽)').iloc[0]['Схема']
 
 mode_badge = "🚨 НОВЫЕ ВВОДНЫЕ (9 декабря)" if use_dec9 else "📘 БАЗОВАЯ ПОСТАНОВКА"
