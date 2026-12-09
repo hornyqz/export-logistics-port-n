@@ -212,6 +212,8 @@ def run_full_model(horizon_days, dec9_active, use_forecast, exp_share, s_ratio, 
         peak_wh = max(wh_occupancy.values()) if wh_occupancy else 0.0
         return sh_df, float(sh_df['тонн'].sum()), rejected_wh, rejected_late, peak_wh, pd.DataFrame(batch_log), b_days, b_tons
 
+
+
     pcs_total = {p: int(df_prod[df_prod['campaign'] == p]['export_pcs'].sum()) for p in ['A', 'B', 'C']}
     total_mass = sum(pcs_total[p] * PROFILES[p]['weight'] for p in pcs_total)
     pcsA, pcsB, pcsC = pcs_total['A'], pcs_total['B'], pcs_total['C']
@@ -300,6 +302,7 @@ def run_full_model(horizon_days, dec9_active, use_forecast, exp_share, s_ratio, 
             lost_tons += (total_exp_all - float(acc_tons.sum() - rem_mc.sum()))
         prob_loss = (lost_tons / mc_iter) / total_exp_all if total_exp_all > 0 else 0.0
         exp_cost = total_cost / (1 - prob_loss) if prob_loss < 0.99 else float('inf')
+        unit_cost = total_cost / exp_tons if exp_tons > 0 else 0.0
 
         risk_rows.append({
             'Схема': name, 'Время (сут)': round(t_scheme, 2),
@@ -308,12 +311,13 @@ def run_full_model(horizon_days, dec9_active, use_forecast, exp_share, s_ratio, 
             'Потери отсечка (т)': round(rej_late, 1),
             'Пик склада (т)': f"{peak_wh:.0f} / {wh_lim:.0f}" if dec9_active else f"{peak_wh:.0f}",
             'Затраты (₽)': round(total_cost, 0),
+            'Удельные затраты (₽/т)': round(unit_cost, 0),
             'Риск срыва (%)': round(prob_loss * 100, 1),
             'Ожидаемая стоимость (₽)': round(exp_cost, 0)
         })
 
     return df_prod, results, pd.DataFrame(risk_rows), t1, t2
-df_prod, results, risk_df, t1, t2 = run_full_model(horizon, use_dec9, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
+    df_prod, results, risk_df, t1, t2 = run_full_model(horizon, use_dec9, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
 best_scheme = risk_df.sort_values('Ожидаемая стоимость (₽)').iloc[0]['Схема']
 
 mode_badge = "🚨 НОВЫЕ ВВОДНЫЕ (9 декабря)" if use_dec9 else "📘 БАЗОВАЯ ПОСТАНОВКА"
@@ -356,14 +360,34 @@ with tab1:
     st.pyplot(fig)
 
 with tab2:
-    st.subheader("Сводная таблица эффективности и потерь")
+    st.subheader("Сводная таблица эффективности и потерь (текущий режим)")
     st.dataframe(risk_df, use_container_width=True)
+
+    st.subheader("Сравнение: Базовая постановка vs Новые вводные (9 декабря)")
+    _, res_base, risk_base, _, _ = run_full_model(horizon, False, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
+    _, res_dec9, risk_dec9, _, _ = run_full_model(horizon, True, use_ml, export_share, shihta_ratio, nominal_len, time_shift_1, time_shift_2, n_sim)
+
+    comp_rows = []
+    for s_name in ['Схема 1', 'Схема 2']:
+        b_r = risk_base[risk_base['Схема'] == s_name].iloc[0]
+        n_r = risk_dec9[risk_dec9['Схема'] == s_name].iloc[0]
+        comp_rows.append({
+            'Схема': s_name,
+            'Время: Было → Стало (сут)': f"{b_r['Время (сут)']} → {n_r['Время (сут)']}",
+            'Отгружено: Было → Стало (т)': f"{b_r['Отгружено (т)']} → {n_r['Отгружено (т)']}",
+            'Потери отсечка: Было → Стало (т)': f"{b_r['Потери отсечка (т)']} → {n_r['Потери отсечка (т)']}",
+            'Уд. затраты: Было → Стало (₽/т)': f"{b_r['Удельные затраты (₽/т)']:.0f} → {n_r['Удельные затраты (₽/т)']:.0f}",
+            'Риск срыва: Было → Стало (%)': f"{b_r['Риск срыва (%)']}% → {n_r['Риск срыва (%)']}%",
+            'Ожид. стоимость: Было → Стало (₽)': f"{b_r['Ожидаемая стоимость (₽)']:,.0f} → {n_r['Ожидаемая стоимость (₽)']:,.0f}".replace(",", " ")
+        })
+    st.dataframe(pd.DataFrame(comp_rows), use_container_width=True)
+
     col_a, col_b = st.columns(2)
     with col_a:
-        st.markdown(f"**Схема 1** (Контейнеры: {results['Схема 1']['n40']}×40', {results['Схема 1']['n20']}×20')")
+        st.markdown(f"**Детализация затрат: Схема 1** ({results['Схема 1']['n40']}×40', {results['Схема 1']['n20']}×20')")
         st.dataframe(results['Схема 1']['items'], use_container_width=True)
     with col_b:
-        st.markdown(f"**Схема 2** (Полувагонов: {results['Схема 2']['n_wagons']} шт.)")
+        st.markdown(f"**Детализация затрат: Схема 2** (Полувагонов: {results['Схема 2']['n_wagons']} шт.)")
         st.dataframe(results['Схема 2']['items'], use_container_width=True)
 
 with tab3:
