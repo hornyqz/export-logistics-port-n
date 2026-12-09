@@ -277,7 +277,7 @@ def run_full_model(horizon_days, dec9_active, use_forecast, exp_share, s_ratio, 
                 ('Выгрузка T', exp_tons * T['unload_T']),
                 ('Хранение T (1 сут)', exp_tons * T['storage_T']),
                 ('Стаффировка T', n40_e * T['stuff_T_40'] + n20_e * T['stuff_T_20']),
-                ('Авто T→N', ceil(exp_tons / CAP_TRUCK) * max(40 * T['auto_T_N_per_km'], T['min_auto_T_N']) if exp_tons > 0 else 0),
+                ('Авто T→N', (n40_e + n20_e) * max(40 * T['auto_T_N_per_km'], T['min_auto_T_N'])),
             ]
         items.extend([('Порт: перевалка', port_transport), ('Порт: хранение (>12 сут)', port_storage)])
         df_items = pd.DataFrame(items, columns=['Статья', 'Стоимость, ₽'])
